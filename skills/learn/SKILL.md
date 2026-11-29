@@ -2,7 +2,7 @@
 name: learn
 description: Digest the user's corrections collected from their Claude Code sessions and turn them into durable rules in the right place, reinforcing the ones that did not hold. Run with /hindsight:learn.
 disable-model-invocation: true
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mine.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/freshness.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/recall.py" *), Read, Grep
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mine.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/freshness.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/recall.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/predictions.py" *), Read, Grep
 argument-hint: "[topic or project to focus on]"
 ---
 
@@ -28,6 +28,15 @@ lessons, with quotes.
 If a policy is shown above, it comes from the user and wins over the defaults below wherever they differ: language
 of the rules, where each kind of lesson goes, size budgets, an unattended `auto` mode, extra steps to finish. The
 digest may also carry extra sections added by the user's `digest.d` extensions: treat them like the others.
+
+## Settle earlier predictions (before triage)
+
+Every rule written by a previous pass was registered with the kind of correction it should reduce. Run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/predictions.py" review`: the bets registered at least 3 weeks ago are settled
+(the matching corrections since then against the 28 days before, per 1000 messages) and the report lists the rules
+that did not help. Put that report at the top of yours. A rule that had no effect, or made things worse, is only
+**proposed** for removal or rewording (with the correction it failed to prevent): nothing is removed by this step. A
+rule that failed twice is the strongest "ignored rule" signal of the pass. No registry yet: the command says so, go on.
 
 ## Triage each item
 
@@ -65,10 +74,15 @@ it helps. No shouting, no "CRITICAL": the reason does the work. Never copy a sec
 1. Propose, do not write. One line per lesson kept, with their sentence and where it would go; then the list of
    what you dropped and why. Wait for their yes; on a partial yes, write only what they accepted.
 2. Write the accepted ones, show the diff, and remove anything that is not crisp.
-3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mine.py" done`
-4. Report in a few lines: each lesson kept (with their sentence), where it is written, what was reinforced or
+3. Register every rule or memory you wrote or reinforced, one call each:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/predictions.py" add --file <where> --rule "<the rule in one line>" --pattern "<regex of the corrections it should reduce>" [--project <path part>] [--anchor "<phrase of the rule as written>"]`.
+   The command counts the matching corrections of the previous 4 weeks itself and prints some of them: read them. If
+   they are not what the rule is about, or none match, find a better pattern with `predictions.py count --pattern ...`
+   and register again. Use the words the user uses in those corrections, not your summary of them.
+4. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mine.py" done`
+5. Report in a few lines: each lesson kept (with their sentence), where it is written, what was reinforced or
    automated, what was ignored and why. Then the trend from
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mine.py" stats` (share of messages that correct Claude, per week).
    It is approximate: watch the direction, not the number.
-5. Then offer `/hindsight:refresh` if `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/freshness.py" short` lists skills to
+6. Then offer `/hindsight:refresh` if `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/freshness.py" short` lists skills to
    check.

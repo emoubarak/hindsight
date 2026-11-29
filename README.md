@@ -39,6 +39,7 @@ sessions) and indexes them.
 | Ask Claude to use the `recall` skill, or Claude decides to | Claude writes its own query (subject, project, exact words), filters by type, project or date, and opens the right session. |
 | Correct Claude ("I told you not to...", "that's wrong") | A hook logs it (secrets redacted) and reminds Claude to save a `feedback` memory if it is a habit and not a one-off. |
 | Run `/hindsight:learn` | Claude reads the digest of your corrections, checks which ones were already rules, and proposes each new rule with its destination (hook, skill, `CLAUDE.md`, memory). Nothing is written before you say yes. |
+| Run `/hindsight:learn` again three weeks later | Each rule it wrote was registered with the kind of correction it should reduce and the count of the 4 weeks before. Those bets are settled first: per 1000 messages, did the corrections of that kind fall? A rule with no effect is proposed for removal or rewording, never removed on its own. |
 | Run `/hindsight:refresh` | The skills you used since their last check are compared with what came out since: one sub-agent per skill reads changelogs and docs first, then Reddit and X; copied skills are compared with their source repository. Each finding comes with its official link and the edit; nothing is written before you say yes. |
 | Start a session after a while | One line tells you if corrections are waiting for a digest. |
 
@@ -51,6 +52,8 @@ python3 $H/recall.py "staging deploy password" --type msg,memory
 python3 $H/recall.py "how did we handle rate limits" --project api --before 2026-09-01
 python3 $H/recall.py --session 3f2a9c1e      # one session in full
 python3 $H/mine.py stats                     # share of your messages that correct Claude, per week
+python3 $H/predictions.py review             # settle the rules written 3+ weeks ago: did their corrections drop?
+python3 $H/predictions.py count --pattern "footer" --days 28   # try a pattern before registering a rule with `add`
 python3 $H/freshness.py init                 # cards file: what to watch in each skill, and where
 python3 $H/freshness.py due                  # skills used since their last check, whose interval has passed
 python3 $H/freshness.py upstream             # copied skills whose source moved (needs the GitHub CLI, `gh`)
@@ -114,6 +117,7 @@ says so; documents without a vector are retried on the next search. Changing the
 | `HINDSIGHT_EXTRA_PROJECT_DIRS` | unset | Colon-separated extra `projects` directories (e.g. another machine's `~/.claude/projects`, synced). |
 | `HINDSIGHT_DATA` | `~/.local/share/hindsight` | Where the corpus, index and signals live (one directory, mode 700, whichever process asks). |
 | `HINDSIGHT_CONFIG` | `~/.config/hindsight` | Your own setup, all optional: `nudge.txt` (the reminder Claude gets when you correct it, instead of the default), `patterns.txt` (your own correction patterns, one regex per line, each counts as a strong marker), `policy.md` (your rules for `/hindsight:learn`: language, where each lesson goes, budgets, an unattended mode), `peers` (`name user@host` per line: `mine.py pull` copies those machines' sessions and memories so one search covers them all), `digest.d/` (executables whose output is appended to the digest, with `HINDSIGHT_SINCE` set), `secret-hashes` (SHA-256 of secrets to erase from the corpus, added by `mine.py secret`). |
+| `HINDSIGHT_PREDICTIONS` | `<data dir>/predictions.jsonl` | The registry of rules and their expected effect (append only, one JSON object per line). |
 | `HINDSIGHT_QUERY_TIMEOUT` | `6` | Seconds to wait for the embeddings endpoint when searching. |
 | `HINDSIGHT_FRESHNESS` | `<data dir>/freshness.md` | The skill cards used by `/hindsight:refresh` (`freshness.py init` writes them). |
 
