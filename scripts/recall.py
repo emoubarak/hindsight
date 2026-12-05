@@ -13,6 +13,8 @@ installing numpy; the two rankings are then fused (reciprocal rank fusion).
 Environment:
   HINDSIGHT_EMBED_URL / HINDSIGHT_EMBED_MODEL / HINDSIGHT_EMBED_KEY   optional embeddings endpoint
   HINDSIGHT_DOC_DIRS    colon-separated directories whose README/CLAUDE.md/docs/*.md are indexed too
+  HINDSIGHT_NOTE_DIRS   colon-separated directories (research notes, a wiki...) whose every .md is indexed (type "note")
+  HINDSIGHT_NOTE_SKIP   regex: note paths that match are not indexed (raw archives, copies...)
   HINDSIGHT_DATA     where state lives (default: ~/.local/share/hindsight)
   HINDSIGHT_QUERY_TIMEOUT   seconds to wait for the embeddings endpoint when searching (default 6)
 """
@@ -140,6 +142,13 @@ def doc_files():
                     files.append((p, "rule"))
                 elif n.endswith(".md") and (n == "README.md" or os.sep + "docs" + os.sep in p):
                     files.append((p, "doc"))
+    skip = re.compile(os.environ["HINDSIGHT_NOTE_SKIP"]) if os.environ.get("HINDSIGHT_NOTE_SKIP") else None
+    for base in [d for d in os.environ.get("HINDSIGHT_NOTE_DIRS", "").split(":") if d]:
+        base = os.path.expanduser(base)
+        for dirpath, dirs, names in os.walk(base):
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in ("node_modules", "vendor"))
+            files += [(os.path.join(dirpath, n), "note") for n in sorted(names)
+                      if n.endswith(".md") and not (skip and skip.search(os.path.join(dirpath, n)))]
     return files
 
 
@@ -382,13 +391,13 @@ def search(query, meta, vec, k=10, project=None, before=None, mode="auto", types
         if len(out) >= k or (score[j] <= 0 and mode == "keyword"):
             break
         m = meta[j]
-        key = m["sid"] or m["id"]
+        key = m["sid"] or (m["path"].rsplit(":", 1)[0] if m.get("path") else m["id"])   # a session or a file
         if m["kind"] == "session":           # the session card only stands in when none of its messages matched
             if per.get(key, 0) or any(o[0]["sid"] == key for o in out):
                 continue
             out.append((m, sem[j] if sem is not None else None))
             continue
-        if per.get(key, 0) >= 2:             # at most two excerpts per session: more different sessions
+        if per.get(key, 0) >= 2:             # at most two excerpts per session or file: more different sources
             continue
         out = [o for o in out if not (o[0]["kind"] == "session" and o[0]["sid"] == key)]
         per[key] = per.get(key, 0) + 1
@@ -429,7 +438,7 @@ def main():
     ap.add_argument("--project", help="substring of the project path or session title")
     ap.add_argument("--before", help="YYYY-MM-DD: only what precedes this date")
     ap.add_argument("--mode", choices=["auto", "hybrid", "semantic", "keyword"], default="auto")
-    ap.add_argument("--type", help="comma-separated: msg,session,memory,doc,rule")
+    ap.add_argument("--type", help="comma-separated: msg,session,memory,doc,rule,note")
     ap.add_argument("--exclude", help="session id to ignore (the current one, for the hook)")
     ap.add_argument("--no-update", action="store_true", help="search the index as it is (the hook: sub-second)")
     ap.add_argument("--index", action="store_true", help="refresh the index and exit")

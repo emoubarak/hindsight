@@ -36,6 +36,7 @@ sessions) and indexes them.
 | You do | What happens |
 |---|---|
 | Say "do you remember how we set up X?" | A hook searches your past sessions and memories and adds the top 3 hits to Claude's context. |
+| Write a message close to something you saved (a project memory, a note, a README) | The same hook embeds your message and, only when a saved note is clearly close (similarity above a threshold and shared words), adds the one or two closest to Claude's context. Needs the embeddings endpoint; `HINDSIGHT_IMPLICIT=0` turns it off. |
 | Ask Claude to use the `recall` skill, or Claude decides to | Claude writes its own query (subject, project, exact words), filters by type, project or date, and opens the right session. |
 | Correct Claude ("I told you not to...", "that's wrong") | A hook logs it (secrets redacted) and reminds Claude to save a `feedback` memory if it is a habit and not a one-off. |
 | Run `/hindsight:learn` | Claude reads the digest of your corrections, checks which ones were already rules, and proposes each new rule with its destination (hook, skill, `CLAUDE.md`, memory). Nothing is written before you say yes. |
@@ -85,6 +86,11 @@ python3 $H/freshness.py upstream             # copied skills whose source moved 
 
 Every hook fails open: any error means silence, never a blocked prompt.
 
+**Implicit recall** (`scripts/implicit.py`) covers the messages that do not say "do you remember": one embedding of the
+message (about 20 ms warm), a dot product against the saved memories, notes and docs, and an injection of at most two
+lines only when the best match passes the threshold and shares words with the message. With a cold embeddings model it gives up
+after `HINDSIGHT_IMPLICIT_TIMEOUT` and adds nothing. It never blocks and never asks for anything.
+
 ## Semantic search (optional)
 
 Keyword search needs nothing. For search by meaning, install numpy for the `python3` that runs the hooks
@@ -114,6 +120,14 @@ says so; documents without a vector are retried on the next search. Changing the
 | `HINDSIGHT_EMBED_URL`, `HINDSIGHT_EMBED_MODEL`, `HINDSIGHT_EMBED_KEY` | unset | Embeddings endpoint (see above). |
 | `HINDSIGHT_LANGS` | `en` | Languages of the correction and recall patterns: `en`, `fr`, or `en,fr`. Patterns live in `scripts/signals.py`; adding a language is one dict entry. |
 | `HINDSIGHT_DOC_DIRS` | unset | Colon-separated directories whose `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/**/*.md` are indexed too (up to 4 levels deep; `SKILL.md` files included). |
+| `HINDSIGHT_NOTE_DIRS` | unset | Colon-separated directories whose every `.md` file is indexed (type `note`: research notes, a wiki; hidden directories are skipped). |
+| `HINDSIGHT_NOTE_SKIP` | unset | Regex: note paths that match are not indexed (raw archives, generated copies). |
+| `HINDSIGHT_IMPLICIT` | on when `HINDSIGHT_EMBED_URL` is set | `0`, `off` or `false` disables implicit recall (see below). |
+| `HINDSIGHT_IMPLICIT_THRESHOLD` | `0.85` | Minimum cosine similarity between your message and a saved note. The default was tuned on one model (embeddinggemma, whose cosines are bunched: a random message already scores about 0.80 against its best match); measure yours before trusting it. |
+| `HINDSIGHT_IMPLICIT_MIN_SHARED` | `2` | The note must also share this many distinctive words (5 letters or more) with your message. |
+| `HINDSIGHT_IMPLICIT_TIMEOUT` | `0.8` | Seconds to wait for the embeddings endpoint. On timeout nothing is added (and the model is warmed up in the background). |
+| `HINDSIGHT_IMPLICIT_KINDS` | `memory,note,doc` | Document kinds searched (`msg`, `session`, `rule` are available but noisier). |
+| `HINDSIGHT_IMPLICIT_MIN_WORDS` | `5` | Shorter messages, and messages starting with `/`, `!` or `<`, are ignored. |
 | `HINDSIGHT_EXTRA_PROJECT_DIRS` | unset | Colon-separated extra `projects` directories (e.g. another machine's `~/.claude/projects`, synced). |
 | `HINDSIGHT_DATA` | `~/.local/share/hindsight` | Where the corpus, index and signals live (one directory, mode 700, whichever process asks). |
 | `HINDSIGHT_CONFIG` | `~/.config/hindsight` | Your own setup, all optional: `nudge.txt` (the reminder Claude gets when you correct it, instead of the default), `patterns.txt` (your own correction patterns, one regex per line, each counts as a strong marker), `policy.md` (your rules for `/hindsight:learn`: language, where each lesson goes, budgets, an unattended mode), `peers` (`name user@host` per line: `mine.py pull` copies those machines' sessions and memories so one search covers them all), `digest.d/` (executables whose output is appended to the digest, with `HINDSIGHT_SINCE` set), `secret-hashes` (SHA-256 of secrets to erase from the corpus, added by `mine.py secret`). |

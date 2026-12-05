@@ -2,7 +2,10 @@
 """UserPromptSubmit: when the user appeals to a memory ("do you remember", "where were we", "like last time"),
 run recall on their sentence and slip the top 3 results into the context.
 
-Silent on other messages. Never blocks: if recall is absent, slow or failing, nothing is added.
+On any other message, implicit recall (scripts/implicit.py): one embedding of the prompt, and the closest saved
+notes are added only when the match is clearly close (HINDSIGHT_IMPLICIT=0 turns it off).
+
+Silent otherwise. Never blocks: if recall is absent, slow or failing, nothing is added.
 """
 import json, os, subprocess, sys
 
@@ -17,7 +20,14 @@ def main():
         return
     prompt = (d.get("prompt") or "").strip()
     from signals import is_recall
-    if not prompt or not is_recall(prompt):
+    if not prompt:
+        return
+    if not is_recall(prompt):
+        from implicit import implicit_context
+        ctx = implicit_context(prompt, d.get("session_id"))
+        if ctx:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ctx}},
+                             ensure_ascii=False))
         return
     recall = os.path.join(_common.SCRIPTS, "recall.py")
     # Index as it is (a full reindex could take minutes and this hook would be killed every time);

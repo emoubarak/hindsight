@@ -192,6 +192,58 @@ class TestSemantic(Env):
         self.assertIn("make deploy ENV=staging", out.stdout, out.stderr)
         self.assertEqual(np.load(vp).shape[1], 64)
 
+    def test_note_dirs_index_every_markdown_file_and_honour_skip(self):
+        notes = os.path.join(self.home, "notes")
+        os.makedirs(os.path.join(notes, "deep", "er"))
+        os.makedirs(os.path.join(notes, "raw-brut"))
+        open(os.path.join(notes, "study.md"), "w").write("# Study\n\nGrafana alerting thresholds for the billing queue.\n")
+        open(os.path.join(notes, "deep", "er", "nested.md"), "w").write("# Nested\n\nTerraform state locking in the shared bucket.\n")
+        open(os.path.join(notes, "raw-brut", "dump.md"), "w").write("# Dump\n\nTerraform raw dump of pages.\n")
+        self.env["HINDSIGHT_NOTE_DIRS"] = notes
+        self.env["HINDSIGHT_NOTE_SKIP"] = "-brut"
+        self.run_py("scripts/recall.py", "--index")
+        out = self.run_py("scripts/recall.py", "--no-update", "--type", "note", "terraform state locking").stdout
+        self.assertIn("nested.md", out)
+        self.assertNotIn("dump.md", out)
+        self.assertIn("study.md", self.run_py("scripts/recall.py", "--no-update", "--type", "note", "grafana alerting").stdout)
+
+    def implicit(self, prompt, **extra):
+        self.env.update({"HINDSIGHT_IMPLICIT_THRESHOLD": "0.4", **extra})
+        r = self.run_py("hooks/recall_hook.py", stdin=json.dumps({"prompt": prompt, "session_id": "other"}))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"] if r.stdout.strip() else ""
+
+    def test_implicit_recall_injects_close_note_only(self):
+        mem = os.path.join(self.projects, "-tmp-demo-api", "memory")
+        os.makedirs(mem)
+        open(os.path.join(mem, "runbook.md"), "w").write(
+            "---\nname: runbook\n---\nproduction database failover runbook promote the replica then repoint pgbouncer\n")
+        self.run_py("scripts/recall.py", "--index")
+        ctx = self.implicit("how do I promote the replica and repoint pgbouncer during the database failover")
+        self.assertIn("runbook.md", ctx)
+        self.assertIn("pgbouncer", ctx)
+        self.assertLess(len(ctx.splitlines()), 5)
+        self.assertEqual(self.implicit("please add a footer with the company logo and a newsletter form"), "")
+
+    def test_implicit_recall_can_be_turned_off_and_ignores_short_prompts(self):
+        mem = os.path.join(self.projects, "-tmp-demo-api", "memory")
+        os.makedirs(mem)
+        open(os.path.join(mem, "runbook.md"), "w").write("database failover runbook promote the replica repoint pgbouncer\n")
+        self.run_py("scripts/recall.py", "--index")
+        q = "how do I promote the replica and repoint pgbouncer during the database failover"
+        self.assertNotEqual(self.implicit(q), "")
+        self.assertEqual(self.implicit(q, HINDSIGHT_IMPLICIT="0"), "")
+        self.assertEqual(self.implicit("database failover"), "")          # fewer than 5 words
+        self.assertEqual(self.implicit("/" + q), "")                      # slash command
+
+    def test_implicit_recall_needs_shared_words(self):
+        mem = os.path.join(self.projects, "-tmp-demo-api", "memory")
+        os.makedirs(mem)
+        open(os.path.join(mem, "runbook.md"), "w").write("database failover runbook promote the replica repoint pgbouncer\n")
+        self.run_py("scripts/recall.py", "--index")
+        q = "how do I promote the replica and repoint pgbouncer during the database failover"
+        self.assertEqual(self.implicit(q, HINDSIGHT_IMPLICIT_MIN_SHARED="50"), "")
+
 
 def _bad_post(self):
     out = b'{"error": "model not loaded"}'
@@ -311,6 +363,17 @@ class TestRobustness(Env):
                     with open(os.path.join(dirpath, n)) as fh:
                         raw += fh.read()
         self.assertNotIn("MIIEowIBAAKCAQEA", raw)
+
+
+class TestImplicitDown(Env):
+    def test_dead_or_slow_endpoint_adds_nothing_and_is_fast(self):
+        import time
+        self.env["HINDSIGHT_EMBED_URL"] = "http://127.0.0.1:9/v1/embeddings"
+        t = time.time()
+        r = self.run_py("hooks/recall_hook.py", stdin=json.dumps(
+            {"prompt": "how do I promote the replica and repoint pgbouncer during the failover", "session_id": "s"}))
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertLess(time.time() - t, 3)
 
 
 class TestHooks(Env):

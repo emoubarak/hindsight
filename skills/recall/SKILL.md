@@ -7,7 +7,7 @@ description: Search what the user already said, did or wrote - past Claude Code 
 # Search what we already did
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/recall.py" "<query>" [--type msg,session,memory,doc,rule] [-k 10] [--project <path fragment>] [--before YYYY-MM-DD]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/recall.py" "<query>" [--type msg,session,memory,doc,rule,note] [-k 10] [--project <path fragment>] [--before YYYY-MM-DD]
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/recall.py" --session <sid>     # one session in full, with the path of the raw transcript
 ```
 
@@ -54,5 +54,7 @@ does not answer, the search falls back to keywords and says so.
 - Project memories (`~/.claude/projects/*/memory/*.md`, not the `MEMORY.md` indexes).
 - Rules: `~/.claude/CLAUDE.md` and every `SKILL.md` there. Add docs with `HINDSIGHT_DOC_DIRS=dir1:dir2` (their
   `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/**/*.md`).
+- Notes (`--type note`): every `.md` file under the directories of `HINDSIGHT_NOTE_DIRS=dir1:dir2` (research notes,
+  a wiki), minus the paths matching the regex `HINDSIGHT_NOTE_SKIP`.
 - Secrets are masked at indexing time (passwords, tokens, private keys, long hex strings).
 - Index: `index/` in `~/.local/share/hindsight` (or `HINDSIGHT_DATA`), private (mode 700/600).
