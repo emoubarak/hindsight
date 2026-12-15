@@ -375,6 +375,11 @@ def cmd_pull():
             subprocess.run(["rsync", "-a", "--timeout=20", "-e", ssh,
                             f"{host}:.local/share/hindsight/signals.jsonl", dst + "signals.jsonl"],
                            capture_output=True, text=True)
+            # Antigravity CLI transcripts (agy-bridge writes Claude-format jsonl under ~/.local/share/agy/projects)
+            subprocess.run(["rsync", "-a", "--delete", "--timeout=20", "-e", ssh, "--include=*/",
+                            "--include=*/*.jsonl", "--exclude=*", "--prune-empty-dirs",
+                            f"{host}:.local/share/agy/projects/", dst + "agy-projects/"],
+                           capture_output=True, text=True)
         print(f"{name}: {'ok' if r.returncode == 0 else 'unreachable (' + r.stderr.strip()[:80] + ')'}")
 
 

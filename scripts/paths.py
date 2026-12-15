@@ -21,6 +21,7 @@ def project_dirs():
     out = [os.path.join(CLAUDE, "projects")]
     out += [p for p in os.environ.get("HINDSIGHT_EXTRA_PROJECT_DIRS", "").split(":") if p]
     out += sorted(glob.glob(os.path.join(PEERS, "*", "projects")))
+    out += sorted(glob.glob(os.path.join(PEERS, "*", "agy-projects")))
     return out
 
 
