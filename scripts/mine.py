@@ -74,13 +74,17 @@ def lock(wait):
 def roots():
     """(machine label, projects dir) for this machine and every extra directory."""
     out = []
+    peers_prefix = os.path.abspath(PEERS) + os.sep
     for i, d in enumerate(project_dirs()):
         if not os.path.isdir(d):
             continue
         name = machine()
-        if i:  # ".../laptop/.claude/projects" -> "laptop" (a hidden label would be skipped by glob)
+        if i:  # ".../laptop/.claude/projects" -> "laptop" (local ~/.local/share/agy/projects stays on this machine)
             up = os.path.dirname(d.rstrip("/"))
-            name = (os.path.basename(up) if not os.path.basename(up).startswith(".") else os.path.basename(os.path.dirname(up))).lstrip(".") or f"extra{i}"
+            if os.path.basename(up) == "agy" and not os.path.abspath(d).startswith(peers_prefix):
+                name = machine()
+            else:
+                name = (os.path.basename(up) if not os.path.basename(up).startswith(".") else os.path.basename(os.path.dirname(up))).lstrip(".") or f"extra{i}"
         out.append((name, d))
     return out
 
