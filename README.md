@@ -1,6 +1,8 @@
 <p align="center"><img src="docs/banner.svg" alt="Hindsight: memory for Claude Code" width="100%"></p>
 
-**Hindsight gives Claude Code a memory of everything you already told it, turns the things you keep correcting into rules it follows, and keeps the skills you rely on up to date.**
+**Hindsight is a Claude Code plugin for daily users: it searches your past sessions, turns the things you keep correcting into rules, and keeps the skills you rely on up to date.**
+
+[![ci](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml/badge.svg)](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml)
 
 Three problems, one plugin:
 
@@ -49,7 +51,7 @@ Run the search yourself, too. The scripts live in the plugin cache (`~/.claude/p
 or `scripts/` in a clone); they all read and write the same data directory:
 
 ```bash
-H=~/.claude/plugins/cache/hindsight/hindsight/*/scripts
+H=$(ls -d ~/.claude/plugins/cache/hindsight/hindsight/*/scripts | sort -V | tail -1)
 python3 $H/recall.py "staging deploy password" --type msg,memory
 python3 $H/recall.py "how did we handle rate limits" --project api --before 2026-09-01
 python3 $H/recall.py --session 3f2a9c1e      # one session in full
@@ -178,5 +180,7 @@ uv run --with numpy python -m unittest discover -s tests -v   # also runs the em
 claude plugin validate .
 claude --plugin-dir .                              # try it without installing
 ```
+
+GitHub Actions runs both test commands on Python 3.9 and 3.12. The tests use temporary directories and a fake embeddings endpoint.
 
 MIT licensed. Contributions welcome, especially pattern lists for more languages.
