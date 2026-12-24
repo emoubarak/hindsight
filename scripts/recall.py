@@ -412,7 +412,9 @@ def show(hits):
         print("recall: no result")
     for n, (m, cos) in enumerate(hits, 1):
         txt = m["text"].split(" | text: ", 1)[-1]
-        where = f"{m['machine']}/{m['sid'][:8]} #{m['i']}" if m["sid"] else m.get("path") or m["id"]
+        # a Claude id is unique in 8 characters; the others start with their harness's name
+        sid = m["sid"] if m["sid"].startswith(tuple(f"{h}-" for h in readers.LABELS)) else m["sid"][:8]
+        where = f"{m['machine']}/{sid} #{m['i']}" if m["sid"] else m.get("path") or m["id"]
         sim = f" sim {cos:.2f}" if cos is not None else ""
         print(f"{n}.{sim} {m['date']} {m['project']} · {m['title']} ({m['kind']}, {where})")
         print("   " + re.sub(r"\s+", " ", txt)[:400] + "\n")

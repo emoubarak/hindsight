@@ -54,6 +54,8 @@ def load():
                     value = ":".join(os.path.expanduser(str(v)) for v in value)
                 else:
                     value = ",".join(map(str, value))
+            if key == "data_dir":
+                value = os.path.expanduser(str(value))
             os.environ.setdefault(KEYS[key], str(value))
     except ValueError:
         pass        # hooks must not fail; `hindsight doctor` reports it

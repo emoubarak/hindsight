@@ -1,6 +1,7 @@
 """Each harness reader on a synthetic store of its real shape, then through mine and recall."""
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -104,6 +105,26 @@ class Readers(unittest.TestCase):
         self.assertIn("0 session(s)", self.run_py("mine.py", "mine", HINDSIGHT_SOURCES="codex,opencode,pi"))
         hit = self.run_py("recall.py", "zebra module", HINDSIGHT_SOURCES="codex,opencode,pi")
         self.assertIn("Codex: zebra renamed", hit)
+
+    def test_the_id_recall_prints_opens_that_session(self):
+        pi_store(self.home)
+        opencode_store(self.home)
+        sources = {"HINDSIGHT_SOURCES": "opencode,pi"}
+        self.run_py("mine.py", "mine", **sources)
+        hit = self.run_py("recall.py", "giraffe", **sources)
+        sid = re.search(r"\(msg, \w[\w.-]*/(\S+) #", hit)[1]
+        self.assertIn("paint the giraffe", self.run_py("recall.py", "--session", sid, **sources))
+
+    @unittest.skipIf(sys.version_info < (3, 11), "config.toml needs tomllib")
+    def test_data_dir_from_config_toml_expands_the_home(self):
+        pi_store(self.home)
+        folder = os.path.join(self.home, "instance")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "config.toml"), "w") as f:
+            f.write('sources = ["pi"]\ndata_dir = "~/private"\n')
+        del self.env["HINDSIGHT_DATA"]
+        self.run_py("mine.py", "mine", HINDSIGHT_HOME=folder)
+        self.assertTrue(os.path.isdir(os.path.join(self.home, "private", "corpus")))
 
     def test_scripted_codex_runs_are_left_out(self):
         codex_store(self.home, source="exec")
