@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""hindsight: search what you told your agents, and keep the corrections. One command over scripts/.
+
+Config: ~/.config/hindsight/config.toml, HINDSIGHT_HOME moves the folder, HINDSIGHT_CONFIG names the file (or, when it
+does not end in .toml, the folder). The corpus is in ~/.local/share/hindsight (HINDSIGHT_DATA).
+"""
+import argparse
+import json
+import os
+import shutil
+import sys
+
+SCRIPTS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "scripts")
+sys.path.insert(0, SCRIPTS)
+import settings  # noqa: E402
+
+PASS = {
+    "recall": ("recall", "search past sessions, memories, rules and docs"),
+    "freshness": ("freshness", "which skills to check against what changed outside"),
+    "predictions": ("predictions", "record and resolve predictions"),
+}
+MINE = {
+    "mine": "distill new transcripts into the corpus", "digest": "write the corrections digest",
+    "done": "mark the digest as read", "stats": "share of corrections per week", "collect": "pull, mine, digest",
+    "pending": "what waits for a digest", "pull": "copy other machines' sessions", "secret": "erase a secret (stdin)",
+    "policy": "print your policy.md", "scrub": "redact the corpus again",
+}
+TEMPLATE = """# hindsight configuration. Every key is optional; a HINDSIGHT_* variable wins over it.
+# sources = ["claude"]                 # any of: claude, codex, opencode, pi
+# languages = ["en"]                   # correction patterns
+# doc_dirs = ["~/projects"]            # their README, CLAUDE.md, AGENTS.md and docs are searched
+# note_dirs = []
+# note_skip = ""
+# embed_url = "http://127.0.0.1:8080/v1/embeddings"   # optional meaning search, needs numpy
+# embed_model = ""                     # the key, if any: HINDSIGHT_EMBED_KEY in secrets.env
+# data_dir = "~/.local/share/hindsight"
+"""
+
+
+def install(enable):
+    path = settings.path()
+    os.makedirs(os.path.dirname(os.path.abspath(path)), mode=0o700, exist_ok=True)
+    try:
+        with open(path, "x", encoding="utf-8") as f:
+            f.write(TEMPLATE)
+        print(f"config written: {path}")
+    except FileExistsError:
+        print(f"config kept: {path}")
+    print("Nothing to schedule. Claude Code runs the hooks once the plugin is installed (see README).")
+    return 0
+
+
+def uninstall(purge):
+    if purge and os.path.exists(settings.path()):
+        os.unlink(settings.path())
+        print(f"config removed: {settings.path()}")
+    else:
+        print(f"config kept: {settings.path()} (--purge removes it)")
+    print("The corpus is never removed by this command.")
+    return 0
+
+
+def checks():
+    version = sys.version_info
+    out = [("ok" if version >= (3, 9) else "failure", "python", f"{version.major}.{version.minor}")]
+    try:
+        settings.read()
+        out.append(("ok", "config", settings.path() if os.path.exists(settings.path()) else "defaults (no file)"))
+    except ValueError as error:
+        return [*out, ("failure", "config", str(error))]
+    settings.load()
+    import readers
+    wanted = [w.strip() for w in os.environ.get("HINDSIGHT_SOURCES", "claude").split(",") if w.strip()]
+    for name in wanted:
+        if name not in readers.READERS:
+            out.append(("failure", "sources", f"unknown source '{name}'"))
+            continue
+        if name == "claude":
+            from paths import CLAUDE
+            store = os.path.join(CLAUDE, "projects")
+        elif name == "opencode":
+            store = readers.opencode.database()
+        else:
+            store = os.path.join(readers.READERS[name].home(), "sessions")
+        out.append(("ok" if os.path.exists(store) else "warning", name, store))
+    url = os.environ.get("HINDSIGHT_EMBED_URL")
+    out.append(("ok", "search", "keywords and embeddings" if url else "keywords only"))
+    if url and not shutil.which("python3"):
+        out.append(("warning", "search", "python3 is not on PATH"))
+    return out
+
+
+def doctor(as_json):
+    try:
+        results = checks()
+    except Exception as error:  # a crashing check is a failure, never a traceback
+        results = [("failure", "checks", f"{type(error).__name__}: {error}")]
+    if as_json:
+        print(json.dumps([{"status": s, "name": n, "detail": d} for s, n, d in results]))
+    else:
+        for status, name, detail in results:
+            print(f"[{status}] {name}: {detail}")
+    return 1 if any(s == "failure" for s, _, _ in results) else 0
+
+
+def effective():
+    settings.load()
+    return {key: os.environ[variable] for key, variable in settings.KEYS.items() if variable in os.environ}
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in PASS or argv and argv[0] in MINE:
+        name = argv[0]
+        script, rest = (PASS[name][0], argv[1:]) if name in PASS else ("mine", argv)
+        os.execv(sys.executable, [sys.executable, os.path.join(SCRIPTS, script + ".py"), *rest])
+    ap = argparse.ArgumentParser(prog="hindsight", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    for name, (_, text) in PASS.items():
+        sub.add_parser(name, help=text)
+    for name, text in MINE.items():
+        sub.add_parser(name, help=text)
+    p = sub.add_parser("install", help="write the config, never over yours")
+    p.add_argument("--enable", action="store_true", help="accepted; there is nothing to schedule")
+    p = sub.add_parser("uninstall", help="nothing to disable; --purge deletes the config")
+    p.add_argument("--purge", action="store_true")
+    p = sub.add_parser("doctor", help="check the installation; exit 1 only on a failure")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("config", help="show the effective settings (no secret values)")
+    p.add_argument("--path", action="store_true")
+    p = sub.add_parser("status", help="config file and units")
+    p.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    if a.command == "install":
+        return install(a.enable)
+    if a.command == "uninstall":
+        return uninstall(a.purge)
+    if a.command == "doctor":
+        return doctor(a.json)
+    if a.command == "config":
+        print(settings.path() if a.path else json.dumps(effective(), indent=2))
+        return 0
+    data = {"tool": "hindsight", "config": settings.path(), "units": []}
+    print(json.dumps(data) if a.json else f"config: {settings.path()}\nno units")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

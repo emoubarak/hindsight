@@ -24,6 +24,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from paths import CLAUDE, CORPUS, DATA, HOME, private_dir, project_dirs  # noqa: E402
 from signals import redact  # noqa: E402
+import readers  # noqa: E402
 
 try:
     import numpy as np
@@ -59,6 +60,7 @@ def docs():
         proj = s["project"] if isinstance(s.get("project"), str) else ""
         name = f"{title} ({proj})" if title else proj
         ev, firsts, prev = s.get("events", []), [], []
+        agent = readers.LABELS.get(s.get("harness"), "Claude")
         for i, e in enumerate(ev):
             if e[0] not in "UQ" or len(e[1].strip()) < 3 or NOT_USER.match(e[1]):
                 continue
@@ -74,7 +76,7 @@ def docs():
                 if x[0] in "UQ":
                     break
                 if x[0] == "A":
-                    after.append("Claude: " + x[1])
+                    after.append(agent + ": " + x[1])
                 elif x[0] == "R":
                     after.append("Rejected by user: " + x[1])
             body = "User: " + e[1] + "\n" + "\n".join(after)
@@ -89,7 +91,7 @@ def docs():
                    "date": (s["first"] if isinstance(s.get("first"), str) else "")[:10], "project": proj, "title": title,
                    "text": redact(f"title: {name} | text: {body}")}
     seen = set()
-    for root in project_dirs():
+    for root in project_dirs() if "claude" in readers.enabled() else []:
         for f in sorted(glob.glob(os.path.join(root, "*", "memory", "*.md"))):
             if os.path.basename(f) == "MEMORY.md":    # an index of links, the content is in the files
                 continue
@@ -425,8 +427,8 @@ def session(sid):
     raw = []
     for root in project_dirs():
         raw += glob.glob(os.path.join(root, "*", os.path.basename(f[0])[:-5] + ".jsonl"))
-    if raw:
-        print(f"full transcript: {raw[0]}")
+    if raw or s.get("source"):
+        print(f"full transcript: {raw[0] if raw else s['source']}")
     for i, e in enumerate(s["events"]):
         print(f"#{i} {e[0]} {e[2][:16] if len(e) > 2 else ''}  {e[1]}")
 

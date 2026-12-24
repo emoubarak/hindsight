@@ -63,6 +63,32 @@ python3 $H/freshness.py due                  # skills used since their last chec
 python3 $H/freshness.py upstream             # copied skills whose source moved (needs the GitHub CLI, `gh`)
 ```
 
+## Other harnesses and the command line
+
+`./hindsight` runs the same scripts from any shell (`ln -s "$PWD/hindsight" ~/.local/bin/`), and
+[agent-skill/hindsight](agent-skill/hindsight/SKILL.md) tells any agent how to use it. It reads the sessions of the
+harnesses you list, Claude Code alone by default:
+
+```toml
+# ~/.config/hindsight/config.toml   (hindsight install writes a commented one)
+sources = ["claude", "codex", "opencode", "pi"]
+```
+
+| Source | Read from | Checked against |
+|---|---|---|
+| `claude` | `~/.claude/projects/*/*.jsonl` | current |
+| `codex` | `~/.codex/sessions/**/*.jsonl` | codex-cli 0.173.0; `codex exec` runs are left out |
+| `opencode` | `~/.local/share/opencode/opencode.db`, read-only | opencode 2.6.7; subagent sessions are left out |
+| `pi` | `~/.pi/agent/sessions/*/*.jsonl` | pi 1.10 |
+
+The hooks, `/hindsight:learn` and `/hindsight:refresh` belong to the Claude Code plugin. Non-interactive runs of pi and
+opencode cannot be told apart from yours and are read.
+
+## Works with
+
+Nothing required. Works with an OpenAI-compatible embeddings endpoint if you name one; without it, search uses keywords.
+`freshness upstream` works with the `gh` command if present.
+
 ## How it works
 
 <p align="center"><img src="docs/how-it-works.svg" alt="Sessions are mined into a corpus and index; recall answers questions; learn turns corrections into rules" width="100%"></p>
@@ -142,7 +168,7 @@ says so; documents without a vector are retried on the next search. Changing the
 
 - Owns the corpus and index of your past sessions, the correction log, the rule predictions and the skill freshness cards.
 - Does not replace Claude Code's memory, and by default `/hindsight:learn` and `/hindsight:refresh` write nothing before you say yes.
-- Works with Claude Code transcripts only.
+- The hooks and `/hindsight:*` skills are for Claude Code; search and mining also read Codex, opencode and pi.
 - Works with an embeddings endpoint if set. Without it, search is keywords only and implicit recall is off.
 - Works with `gh` if present (copied skills). Without it, that comparison does not run.
 - Works with other machines over `ssh` and `rsync` if listed in `peers`. Without them, search covers this machine.
@@ -151,7 +177,7 @@ says so; documents without a vector are retried on the next search. Changing the
 
 Links checked 2026-12-24.
 
-- Sessions, project memories, rules and docs: local files.
+- Sessions, project memories, rules and docs: local files (opencode: its local SQLite database, read-only).
 - Embeddings: the OpenAI-compatible endpoint you set, local or hosted.
 - Upstream of copied skills: official GitHub API through [`gh`](https://cli.github.com/manual/).
 - Changelogs and docs during `/hindsight:refresh`: Claude's web tools.
@@ -191,6 +217,16 @@ embeddings endpoint are redacted too. The test suite checks each of these forms.
 - [nicknisi/sessions](https://github.com/nicknisi/sessions) is a CLI that searches and mines sessions across several
   coding agents. Hindsight lives inside Claude Code instead (hooks inject results, skills drive the learning loop).
 
+## Tests
+
+```sh
+python3 -m unittest discover -s tests
+```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
 ## Develop
 
 ```bash
@@ -202,4 +238,4 @@ claude --plugin-dir .                              # try it without installing
 
 GitHub Actions runs both test commands on Python 3.9 and 3.12. The tests use temporary directories and a fake embeddings endpoint.
 
-MIT licensed. Contributions welcome, especially pattern lists for more languages.
+Contributions welcome, especially pattern lists for more languages.

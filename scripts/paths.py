@@ -4,13 +4,16 @@ skill command, your shell), so the corpus, the index and the signals never split
 Everything this plugin writes is private to your user (umask 077)."""
 import glob, os
 
+import settings
+
 os.umask(0o077)
+settings.load()     # config.toml fills the HINDSIGHT_* variables that are not set
 
 HOME = os.path.expanduser("~")
 CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
 DATA = os.environ.get("HINDSIGHT_DATA") or os.path.join(HOME, ".local/share/hindsight")
 CORPUS = os.path.join(DATA, "corpus")
-CONFIG = os.environ.get("HINDSIGHT_CONFIG") or os.path.join(HOME, ".config/hindsight")
+CONFIG = settings.folder()
 PEERS = os.path.join(DATA, "peers")           # transcripts and memories pulled from other machines (`mine.py pull`)
 
 

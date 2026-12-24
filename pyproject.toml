@@ -1,0 +1,11 @@
+[project]
+name = "hindsight"
+version = "0.7.0"
+description = "Search what you told your coding agents, and turn repeated corrections into rules."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+semantic = ["numpy"]

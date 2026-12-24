@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Distill Claude Code transcripts into a searchable corpus and a digest of your corrections.
+"""Distill your agents' transcripts (see readers/) into a searchable corpus and a digest of your corrections.
 
   mine.py mine     distill every main session into corpus/<machine>/<sid>.json (incremental). The corpus is
                    kept after Claude Code deletes old transcripts (cleanupPeriodDays), the transcripts are not.
@@ -23,14 +23,13 @@ import collections, datetime as dt, glob, hashlib, json, os, re, socket, subproc
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from paths import CONFIG, CORPUS, DATA, HOME, PEERS, private_dir, project_dirs  # noqa: E402
 from signals import redact, score  # noqa: E402
+import readers  # noqa: E402
+from readers.claude import distill  # noqa: E402,F401  (kept: the Claude reader under its old name)
 
 STATE = os.path.join(DATA, "state.json")        # transcripts already distilled (by size)
 MARK = os.path.join(DATA, "last_digest")        # when /learn last ran; kept apart so mining never overwrites it
 STARTED = os.path.join(DATA, ".digest_started")  # when the current digest was made: `done` marks that, not "now"
 FORMAT = 2                                      # corpus fields the digest needs; bump re-distills once (see cmd_mine)
-SYS = ("<task-notification", "<system-reminder", "<local-command-stdout", "<local-command-caveat", "Caveat:",
-       "<bash-stdout", "<bash-stderr", "[Image", "Base directory for this skill")
-REJECT = re.compile(r"the user said:\s*(.*)", re.S)
 
 
 def machine():
@@ -89,128 +88,37 @@ def roots():
     return out
 
 
-def _text(content):
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    return "\n".join(x.get("text", "") if x.get("type") == "text" else "[image]"
-                     for x in content or [] if isinstance(x, dict) and x.get("type") in ("text", "image"))
-
-
-def distill(path):
-    """Ordered events of one session: A (Claude's last words), T (tools), U/Q (user), R (rejection), X (interrupt)."""
-    ev, last, tools, meta = [], "", collections.Counter(), {"first": None, "last": None, "title": "", "cwd": ""}
-
-    def flush():
-        if last:
-            ev.append(("A", redact(last.strip())[-600:]))
-        if tools:
-            ev.append(("T", ", ".join(f"{k}x{v}" for k, v in tools.most_common(8))))
-
-    for line in open(path, encoding="utf-8", errors="replace"):
-        try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        if not isinstance(d, dict):
-            continue
-        t, ts = d.get("type"), d.get("timestamp")
-        if not isinstance(ts, str):          # everything downstream compares and slices timestamps as text
-            ts = None
-        if not isinstance(d.get("message"), dict):
-            d["message"] = {}
-        if ts:
-            meta["first"] = meta["first"] or ts
-            meta["last"] = ts
-        if t == "ai-title" and not meta["title"]:
-            title = d.get("title") or d.get("aiTitle") or ""
-            meta["title"] = redact(title)[:200] if isinstance(title, str) else ""
-        if isinstance(d.get("cwd"), str) and d["cwd"] and not meta["cwd"]:
-            meta["cwd"] = d["cwd"]
-        if t == "user" and str(d.get("entrypoint", "")).startswith("sdk"):
-            meta["sdk"] = True
-        if d.get("isSidechain"):
-            continue
-        if t == "assistant":
-            for x in d["message"].get("content") if isinstance(d["message"].get("content"), list) else []:
-                if not isinstance(x, dict):
-                    continue
-                if x.get("type") == "text" and x.get("text", "").strip():
-                    last = x["text"]
-                elif x.get("type") == "tool_use":
-                    n = x.get("name", "?")
-                    if n == "Bash":
-                        c = ((x.get("input") or {}).get("command") or "").split()
-                        n = "Bash:" + (c[0] if c and re.fullmatch(r"[\w./-]{1,30}", c[0]) else "...")
-                    tools[n] += 1
-        elif t == "user":
-            c = d["message"].get("content")
-            if isinstance(c, list) and any(isinstance(x, dict) and x.get("type") == "tool_result" for x in c):
-                for x in c:
-                    if not isinstance(x, dict) or x.get("type") != "tool_result":
-                        continue
-                    body = x.get("content")
-                    body = body if isinstance(body, str) else _text(body) if body else ""
-                    if "doesn't want to proceed" in body or "tool use was rejected" in body:
-                        m = REJECT.search(body)
-                        flush(); last = ""; tools.clear()
-                        ev.append(("R", redact((m.group(1) if m else "(rejected, no reason given)").strip())[:1500], ts))
-                continue
-            if d.get("isMeta") or d.get("isCompactSummary"):
-                continue
-            txt = _text(c).strip()
-            if not txt:
-                continue
-            if "[Request interrupted by user" in txt:
-                ev.append(("X", "interrupted", ts))
-                continue
-            if txt.startswith(SYS) and "<command-name>" not in txt:
-                continue
-            m = re.search(r"<command-name>(.*?)</command-name>", txt, re.S)
-            if m:
-                a = re.search(r"<command-args>(.*?)</command-args>", txt, re.S)
-                txt = f"{m.group(1).strip()} {a.group(1).strip() if a else ''}".strip()
-            flush(); last = ""; tools.clear()
-            ev.append(("U", redact(txt)[:2500], ts))
-        elif t == "attachment" and (d.get("attachment") or {}).get("type") == "queued_command":
-            p = d["attachment"].get("prompt")
-            p = p if isinstance(p, str) else _text(p)
-            if p and not p.lstrip().startswith(SYS):
-                ev.append(("Q", redact(p)[:1500], ts))
-    return ev, meta
-
-
 def cmd_mine(quiet=False):
     st, n, since_save = load_state(), 0, 0
     try:
-        for mach, root in roots():
-            for f in glob.glob(os.path.join(root, "*", "*.jsonl")):
-                try:
-                    size = os.path.getsize(f)
-                    if st["files"].get(f) == size:
-                        continue
-                    ev, meta = distill(f)
-                    st["files"][f] = size
-                    if not any(e[0] in "UQR" for e in ev) or meta.get("sdk"):
-                        continue
-                    proj = (meta["cwd"] or os.path.basename(os.path.dirname(f))).replace(HOME, "~")
-                    out = os.path.join(CORPUS, mach, os.path.basename(f)[:-6] + ".json")
-                    private_dir(os.path.dirname(out))
-                    tmp = f"{out}.{os.getpid()}.tmp"      # atomic: recall may kill the miner mid-write
-                    with open(tmp, "w") as w:
-                        json.dump({"machine": mach, "project": proj, "title": meta["title"], "first": meta["first"],
-                                   "last": meta["last"], "dir": os.path.dirname(f), "events": ev},
-                                  w, ensure_ascii=False)
-                    os.replace(tmp, out)
-                    n += 1
-                except Exception:       # one odd transcript must not stop the others
-                    st["files"].pop(f, None)
+        for t in readers.transcripts(roots(), machine()):
+            try:
+                if st["files"].get(t.key) == t.stamp():
                     continue
-                since_save += 1
-                if since_save >= 50:
-                    save_state(st)
-                    since_save = 0
+                stamp = t.stamp()
+                ev, meta = t.read()
+                st["files"][t.key] = stamp
+                if not any(e[0] in "UQR" for e in ev) or meta.get("sdk"):
+                    continue
+                proj = (meta["cwd"] or t.fallback_project).replace(HOME, "~")
+                out = os.path.join(CORPUS, t.machine, t.name + ".json")
+                private_dir(os.path.dirname(out))
+                session = {"machine": t.machine, "project": proj, "title": meta["title"], "first": meta["first"],
+                           "last": meta["last"], "dir": t.directory, "events": ev}
+                if t.harness != "claude":
+                    session.update(harness=t.harness, source=t.source)
+                tmp = f"{out}.{os.getpid()}.tmp"      # atomic: recall may kill the miner mid-write
+                with open(tmp, "w") as w:
+                    json.dump(session, w, ensure_ascii=False)
+                os.replace(tmp, out)
+                n += 1
+            except Exception:       # one odd transcript must not stop the others
+                st["files"].pop(t.key, None)
+                continue
+            since_save += 1
+            if since_save >= 50:
+                save_state(st)
+                since_save = 0
     finally:
         save_state(st)
     if not quiet:

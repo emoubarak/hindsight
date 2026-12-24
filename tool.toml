@@ -1,0 +1,6 @@
+name = "hindsight"
+summary = "Search what you told your agents, and turn repeated corrections into rules."
+command = "hindsight"
+skill = "agent-skill/hindsight"
+approvals = false
+engine = false
