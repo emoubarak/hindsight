@@ -138,6 +138,25 @@ says so; documents without a vector are retried on the next search. Changing the
 | `HINDSIGHT_QUERY_TIMEOUT` | `6` | Seconds to wait for the embeddings endpoint when searching. |
 | `HINDSIGHT_FRESHNESS` | `<data dir>/freshness.md` | The skill cards used by `/hindsight:refresh` (`freshness.py init` writes them). |
 
+## Scope
+
+- Owns the corpus and index of your past sessions, the correction log, the rule predictions and the skill freshness cards.
+- Does not replace Claude Code's memory, and `/hindsight:learn` and `/hindsight:refresh` write nothing before you say yes.
+- Works with Claude Code transcripts only.
+- Works with an embeddings endpoint if set. Without it, search is keywords only and implicit recall is off.
+- Works with `gh` if present (copied skills). Without it, that comparison does not run.
+- Works with other machines over `ssh` and `rsync` if listed in `peers`. Without them, search covers this machine.
+
+## Data sources
+
+Links checked 2026-12-24.
+
+- Sessions, project memories, rules and docs: local files.
+- Embeddings: the OpenAI-compatible endpoint you set, local or hosted.
+- Upstream of copied skills: official GitHub API through [`gh`](https://cli.github.com/manual/).
+- Changelogs and docs during `/hindsight:refresh`: Claude's web tools.
+- Reddit and X during `/hindsight:refresh`: a browser tool, if Claude has one, to read without API access (X API reads are [paid per use](https://docs.x.com/x-api/getting-started/pricing)). Reddit and X may restrict an account that automates their sites; their terms were not verified (pages refused the check).
+
 ## Privacy
 
 Everything stays on your machine, in a directory only your user can read (everything the plugin writes is created with umask 077),
