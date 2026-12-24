@@ -16,7 +16,7 @@ Three problems, one plugin:
 - **"That model was retired two months ago."** A skill freezes a state of the world: model names, prices, a
   platform's rules, a tool's flags. `/hindsight:refresh` takes the skills you actually used since their last check,
   looks for what changed (changelogs, docs, Reddit, X) and for new commits in the repository a skill was copied
-  from, and proposes the edits. Only mature news counts, and nothing is written before you say yes.
+  from, and proposes the edits. Only mature news counts, and by default nothing is written before you say yes.
 
 <p align="center"><img src="docs/demo.svg" alt="A hook answers 'do you remember how we deploy to staging?' from a past session" width="86%"></p>
 
@@ -42,9 +42,9 @@ sessions) and indexes them.
 | Let Claude search the web or brief a research subagent | A `PreToolUse` hook on WebSearch, Firecrawl search and agent, and Agent embeds the query and, when a saved study, memory or doc is clearly close, shows it to Claude before the search runs (for Agent, studies and memories only: a coding brief always resembles its repo's README). Each file at most once per session; `HINDSIGHT_RESEARCH=0` turns it off, `HINDSIGHT_RESEARCH_THRESHOLD` sets the threshold. |
 | Ask Claude to use the `recall` skill, or Claude decides to | Claude writes its own query (subject, project, exact words), filters by type, project or date, and opens the right session. |
 | Correct Claude ("I told you not to...", "that's wrong") | A hook logs it (secrets redacted) and reminds Claude to save a `feedback` memory if it is a habit and not a one-off. |
-| Run `/hindsight:learn` | Claude reads the digest of your corrections, checks which ones were already rules, and proposes each new rule with its destination (hook, skill, `CLAUDE.md`, memory). Nothing is written before you say yes. |
+| Run `/hindsight:learn` | Claude reads the digest of your corrections, checks which ones were already rules, and proposes each new rule with its destination (hook, skill, `CLAUDE.md`, memory). By default nothing is written before you say yes. |
 | Run `/hindsight:learn` again three weeks later | Each rule it wrote was registered with the kind of correction it should reduce and the count of the 4 weeks before. Those bets are settled first: per 1000 messages, did the corrections of that kind fall? A rule with no effect is proposed for removal or rewording, never removed on its own. |
-| Run `/hindsight:refresh` | The skills you used since their last check are compared with what came out since: one sub-agent per skill reads changelogs and docs first, then Reddit and X; copied skills are compared with their source repository. Each finding comes with its official link and the edit; nothing is written before you say yes. |
+| Run `/hindsight:refresh` | The skills you used since their last check are compared with what came out since: one sub-agent per skill reads changelogs and docs first, then Reddit and X; copied skills are compared with their source repository. Each finding comes with its official link and the edit; by default nothing is written before you say yes. |
 | Start a session after a while | One line tells you if corrections are waiting for a digest. |
 
 Run the search yourself, too. The scripts live in the plugin cache (`~/.claude/plugins/cache/hindsight/hindsight/<version>/scripts/`,
