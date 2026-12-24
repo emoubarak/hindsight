@@ -141,7 +141,7 @@ says so; documents without a vector are retried on the next search. Changing the
 ## Scope
 
 - Owns the corpus and index of your past sessions, the correction log, the rule predictions and the skill freshness cards.
-- Does not replace Claude Code's memory, and `/hindsight:learn` and `/hindsight:refresh` write nothing before you say yes.
+- Does not replace Claude Code's memory, and by default `/hindsight:learn` and `/hindsight:refresh` write nothing before you say yes.
 - Works with Claude Code transcripts only.
 - Works with an embeddings endpoint if set. Without it, search is keywords only and implicit recall is off.
 - Works with `gh` if present (copied skills). Without it, that comparison does not run.
