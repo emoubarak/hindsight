@@ -1,6 +1,9 @@
-<p align="center"><img src="docs/banner.svg" alt="Hindsight: memory for Claude Code" width="100%"></p>
+<p align="center"><img src="docs/banner.svg" alt="Hindsight: memory for your coding agent" width="100%"></p>
 
-**Claude Code starts every session blank. Hindsight lets it find what you already told it.**
+**Your coding agent starts every session blank. Hindsight lets it find what you already told it.**
+
+It searches Claude Code, Codex, opencode and pi transcripts. The automatic hooks and `/hindsight:learn` are for
+Claude Code; [other agents](#other-harnesses-and-the-command-line) search by command.
 
 [![ci](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml/badge.svg)](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml)
 

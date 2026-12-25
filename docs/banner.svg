@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="t d">
   <title id="t">Hindsight</title>
-  <desc id="d">Memory for Claude Code: a timeline of past sessions, a search over them, and corrections turned into rules.</desc>
+  <desc id="d">Memory for your coding agent: a timeline of past sessions, a search over them, and corrections turned into rules.</desc>
   <style>
     :root { --bg:#faf8f4; --ink:#1d1b17; --mute:#6b665c; --line:#d9d3c7; --card:#ffffff; --accent:#b4440f; --accent2:#2f6f5e; }
     @media (prefers-color-scheme: dark) { :root { --bg:#14130f; --ink:#f1ede4; --mute:#a39d90; --line:#3a372f; --card:#1e1d18; --accent:#f08a4b; --accent2:#6fcfb0; } }
@@ -9,7 +9,7 @@
   </style>
   <rect width="1280" height="320" fill="var(--bg)"/>
   <text x="72" y="148" font-size="76" font-weight="700" fill="var(--ink)" letter-spacing="-2">hindsight</text>
-  <text x="74" y="196" font-size="26" fill="var(--mute)">Memory for Claude Code.</text>
+  <text x="74" y="196" font-size="26" fill="var(--mute)">Memory for your coding agent.</text>
   <text x="74" y="232" font-size="20" fill="var(--mute)">Search every past session. Turn your corrections into rules.</text>
 
   <!-- timeline -->
