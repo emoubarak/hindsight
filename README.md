@@ -86,9 +86,7 @@ Nothing required. Works with an OpenAI-compatible embeddings endpoint if you nam
 
 ## How it works
 
-<p align="center"><img src="docs/how-it-works.svg" alt="Sessions are mined into a corpus and index; recall answers questions; learn turns corrections into rules" width="100%"></p>
-
-1. **Mine.** `scripts/mine.py` distills each transcript in `~/.claude/projects` into a small JSON file: your messages,
+1. **Mine.** `scripts/mine.py` distills each Claude Code, Codex, opencode and pi transcript into a small JSON file: your messages,
    the last words of each Claude reply, tool names, rejected tool calls, interruptions. The corpus outlives Claude
    Code's own transcript cleanup (`cleanupPeriodDays`). Secrets are redacted before anything is written.
 2. **Index.** `scripts/recall.py` builds one document per user message (with the two previous messages of the day,

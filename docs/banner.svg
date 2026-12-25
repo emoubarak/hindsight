@@ -20,7 +20,7 @@
   </g>
   <!-- cards -->
   <g>
-    <rect x="690" y="62" width="250" height="62" rx="10" fill="var(--card)" stroke="var(--line)"/>
+    <rect x="690" y="62" width="264" height="62" rx="10" fill="var(--card)" stroke="var(--line)"/>
     <text x="708" y="88" font-size="13" fill="var(--mute)" class="mono">Sep 1 · api · session</text>
     <text x="708" y="110" font-size="16" fill="var(--ink)">“how do we deploy to staging?”</text>
     <line x1="780" y1="124" x2="780" y2="155" stroke="var(--line)" stroke-width="2"/>
