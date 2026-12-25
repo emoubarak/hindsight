@@ -2,7 +2,8 @@
 
 **Your coding agent starts every session blank. Hindsight lets it find what you already told it.**
 
-It searches Claude Code, Codex, opencode and pi transcripts. The automatic hooks and `/hindsight:learn` are for
+It searches your Claude Code transcripts; Codex, opencode and pi are opt-in through
+[`sources`](#other-harnesses-and-the-command-line). The automatic hooks and `/hindsight:learn` are for
 Claude Code; [other agents](#other-harnesses-and-the-command-line) search by command.
 
 [![ci](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml/badge.svg)](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml)
