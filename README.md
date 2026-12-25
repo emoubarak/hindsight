@@ -1,27 +1,12 @@
 <p align="center"><img src="docs/banner.svg" alt="Hindsight: memory for Claude Code" width="100%"></p>
 
-**Hindsight is a Claude Code plugin for daily users: it searches your past sessions, turns the things you keep correcting into rules, and keeps the skills you rely on up to date.**
+**Claude Code starts every session blank. Hindsight lets it find what you already told it.**
 
 [![ci](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml/badge.svg)](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml)
 
-Three problems, one plugin:
-
-- **"Do you remember how we did this?"** Claude starts every session blank. Hindsight indexes your past sessions
-  (user messages, Claude's replies, project memories, rules) and answers that question: a hook runs the search
-  when you say "do you remember", "I told you", "where were we", and slips the best hits into the context.
-- **"I told you not to do that."** You repeat the same corrections across projects. Hindsight spots them as you type,
-  logs them, and `/hindsight:learn` digests them into the narrowest place that works: a hook, a skill,
-  `CLAUDE.md`, or a project memory. A rule that was already written and still got ignored is flagged, because that
-  is the one that needs to be made automatic.
-- **"That model was retired two months ago."** A skill freezes a state of the world: model names, prices, a
-  platform's rules, a tool's flags. `/hindsight:refresh` takes the skills you actually used since their last check,
-  looks for what changed (changelogs, docs, Reddit, X) and for new commits in the repository a skill was copied
-  from, and proposes the edits. Only mature news counts, and by default nothing is written before you say yes.
-
-<p align="center"><img src="docs/demo.svg" alt="A hook answers 'do you remember how we deploy to staging?' from a past session" width="86%"></p>
-
-No server, no account, no required dependency: Python 3.9+ on macOS or Linux, and your own transcripts. Meaning-based search is
-optional and works with any OpenAI-compatible embeddings endpoint, including a local one.
+- **Recall.** Ask "do you remember how we did this?" and a hook puts the best past hits in Claude's context.
+- **Stop repeating corrections.** `/hindsight:learn` turns them into hooks, skills, `CLAUDE.md` lines or memories.
+- **Keep skills current.** `/hindsight:refresh` checks the skills you use against what changed since.
 
 ## Install
 
@@ -32,6 +17,13 @@ optional and works with any OpenAI-compatible embeddings endpoint, including a l
 
 Then restart Claude Code. The first search distills your existing transcripts (a few seconds for hundreds of
 sessions) and indexes them.
+
+To try it, ask about something from an earlier session: "do you remember how we deploy to staging?"
+
+<p align="center"><img src="docs/demo.svg" alt="A hook answers 'do you remember how we deploy to staging?' from a past session" width="86%"></p>
+
+No server, no account, no required dependency: Python 3.9+ on macOS or Linux, and your own transcripts. Meaning-based search is
+optional and works with any OpenAI-compatible embeddings endpoint, including a local one.
 
 ## Use
 
@@ -112,6 +104,9 @@ Nothing required. Works with an OpenAI-compatible embeddings endpoint if you nam
    is due once it was used after its last check and its interval has passed; at most 8 per pass, the rest stay due.
    `/hindsight:refresh` checks them in parallel and sorts each finding: mature (out for three weeks or announced
    stable, two independent sources including the official one), worth watching, or nothing.
+
+The recall hook also answers to phrases such as "I told you" and "where were we". `/hindsight:learn` flags a rule that was
+already written and still got ignored: that is the one to make automatic.
 
 Every hook fails open: any error means silence, never a blocked prompt.
 
