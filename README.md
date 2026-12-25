@@ -24,7 +24,17 @@ sessions) and indexes them.
 
 To try it, ask about something from an earlier session: "do you remember how we deploy to staging?"
 
-<p align="center"><img src="docs/demo.svg" alt="A hook answers 'do you remember how we deploy to staging?' from a past session" width="86%"></p>
+```text
+> do you remember how we deploy the api to staging?
+
+  UserPromptSubmit hook · hindsight
+  1. 2026-09-01 ~/work/api · Staging deploy
+     User: how do we deploy the api to staging?
+     Claude: Run `make deploy ENV=staging`.
+
+● Yes, from the session of September 1st:
+  make deploy ENV=staging
+```
 
 No server, no account, no required dependency: Python 3.9+ on macOS or Linux, and your own transcripts. Meaning-based search is
 optional and works with any OpenAI-compatible embeddings endpoint, including a local one.
