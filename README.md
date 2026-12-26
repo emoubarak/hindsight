@@ -1,16 +1,32 @@
-<p align="center"><img src="docs/banner.svg" alt="Hindsight: memory for your coding agent" width="100%"></p>
+<div align="center">
 
-**Your coding agent starts every session blank. Hindsight lets it find what you already told it.**
+# hindsight
 
-It searches your Claude Code transcripts; Codex, opencode and pi are opt-in through
-[`sources`](#other-harnesses-and-the-command-line). The automatic hooks and `/hindsight:learn` are for
-Claude Code; [other agents](#other-harnesses-and-the-command-line) search by command.
+**Local session memory and self-improving rules for coding agents. Search past sessions and stop repeating corrections.**
 
-[![ci](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml/badge.svg)](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml)
+[![CI](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml/badge.svg)](https://github.com/emoubarak/hindsight/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3a9bff)](LICENSE)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3a9bff)
+![Zero Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-30d158)
+![Agents](https://img.shields.io/badge/agents-OpenCode%20%C2%B7%20Codex%20%C2%B7%20Pi%20%C2%B7%20Claude%20Code-7c5cff)
 
-- **Recall.** Ask "do you remember how we did this?" and a hook puts the best past hits in Claude's context.
-- **Stop repeating corrections.** `/hindsight:learn` turns them into hooks, skills, `CLAUDE.md` lines or memories.
-- **Keep skills current.** `/hindsight:refresh` checks the skills you use against what changed since.
+<p>
+  <a href="#install">Quick Start</a> ·
+  <a href="#use">Usage</a> ·
+  <a href="#other-harnesses-and-the-command-line">Multi-Harness CLI</a>
+</p>
+
+</div>
+
+---
+
+**Your coding agent starts every session blank. Hindsight lets it recall what you already decided, built, or corrected.**
+
+Works from the command line and via open `SKILL.md` across **OpenCode, Codex, Pi, and Claude Code** (with optional automatic hooks and `/hindsight:learn` plugin support).
+
+- **Cross-session recall:** search past transcripts, memories, and notes by keyword or optional local embeddings.
+- **Turn repeated corrections into rules:** mine your correction history, propose concrete rules/hooks/skills, and measure 3 weeks later whether those corrections actually dropped.
+- **Keep skills fresh:** compare your installed skills against upstream changelogs and repos before they go stale.
 
 ## Install
 
